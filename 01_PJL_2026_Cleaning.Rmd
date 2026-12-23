@@ -1,0 +1,1117 @@
+---
+title: "01_PJ_Library_2026_Cleaning"
+output: html_document
+date: "2026-12-15"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, include=FALSE}
+### LOAD PACKAGES
+library(dplyr)
+library(tidyr)
+library(openxlsx)
+library(labelled)
+library(purrr)
+library(janitor)
+library(stringr)
+library(readr)
+library(haven)
+```
+
+
+```{r readdata}
+# set the path to data folder
+data_path <- file.path(
+  Sys.getenv("DROPBOX_PATH", unset = "."),
+  "Projects",
+  "287-08 Grinspoon Grinspoon PJ Library Triennial Program Evaluation",
+  "Databases and Data Files",
+  "Survey Analysis",
+  "Raw Data"
+)
+
+#read in raw data
+survey_data <- haven::read_sav(
+  file.path(data_path, "287-08_PJlibrary_subscriber_survey_20261215.sav")
+)
+
+#clean variable names
+survey_data <- survey_data |> 
+clean_names()
+```
+
+#remove unneeded variables
+```{r}
+#show all variable names
+cat(names(survey_data), sep = "\n")
+```
+
+
+```{r}
+#remove unneeded variables
+survey_data <- survey_data  |> 
+  select(-any_of(c(
+                   #qualtrics data
+                   "start_date", 
+                   "end_date", 
+                   "ip_address",
+                   "duration_in_seconds",
+                   "external_reference",
+                   "location_latitude",
+                   "location_longitude",
+                   "user_language",
+                   "last_seen_flow_element_id",
+                   "last_seen_question_i_ds",
+                   "create_new_field_or_choose_from_dropdown",
+                   "q_language",
+                   
+                   #PII
+                   "recipient_last_name",
+                   "recipient_first_name",
+                   "recipient_email",
+                   "q75_first_name",
+                   "q75_email",
+                   "q76_data_permission",
+                   
+                   #hidden old questions
+                   "q108",
+                   "q107",
+                   "q106",
+
+                   #custom survey language
+                   "pjl_parent_education_partner",
+                   "pjl_child_ref",
+                   "pjl_child_possessive",
+                   "pjl_child_has",
+                   "pjl_child_does",
+                   "pjl_jewish_addition"
+                   )))
+```
+
+#remove cases
+```{r}
+#placeholder for case removal
+```
+
+
+#clean variables
+```{r}
+#recoding function
+
+recode_other <- function(
+    data,
+    text_var,
+    existing = list(),
+    new = list(),
+    rec_suffix = "rec"
+) {
+
+  # Automatically identify question prefix and Other variable
+  other_var <- sub("_text$", "", text_var)
+  question <- sub("_\\d+$", "", other_var)
+  other_code <- as.integer(sub(".*_", "", other_var))
+
+  stopifnot(text_var %in% names(data))
+
+  # Identify all original response variables
+  original_vars <- grep(
+    paste0("^", question, "_\\d+$"),
+    names(data),
+    value = TRUE
+  )
+
+  original_codes <- as.integer(
+    sub(".*_", "", original_vars)
+  )
+
+  stopifnot(other_var %in% original_vars)
+
+  # Generate recoded variable names
+  rec_name <- function(code) {
+    paste0(question, "_", rec_suffix, "_", code)
+  }
+
+  # Copy original variables and preserve labels
+  for (i in original_codes) {
+    data[[paste0(question, "_rec_", i)]] <-
+      data[[paste0(question, "_", i)]]
+  }
+
+  # Extract existing response option labels
+  original_labels <- vapply(
+    original_vars,
+    function(v) {
+      label <- attr(data[[v]], "label")
+
+      if (!is.null(label) &&
+          grepl(" - Selected Choice", label)) {
+        return(trimws(
+          sub(".* - Selected Choice", "", label)
+        ))
+      }
+
+      value_labels <- attr(data[[v]], "labels")
+      selected_label <- names(value_labels)[
+        which(value_labels == 1)
+      ]
+
+      if (length(selected_label) == 1) {
+        return(selected_label)
+      }
+
+      return(NA_character_)
+    },
+    character(1)
+  )
+
+  # Validate category names
+  for (label in names(existing)) {
+    if (sum(original_labels == label, na.rm = TRUE) != 1) {
+      stop("Existing response option not uniquely found: ", label)
+    }
+  }
+
+  stopifnot(
+    length(names(existing)) == length(existing),
+    length(names(new)) == length(new),
+    !anyDuplicated(names(new)),
+    !any(names(new) %in% original_labels)
+  )
+
+  option_codes <- setNames(original_codes, original_labels)
+
+  # Extract original question stem
+  question_stem <- sub(
+    " - Selected Choice.*$",
+    "",
+    attr(data[[other_var]], "label")
+  )
+
+  # Create new response options
+  # Numbering starts after the highest existing code
+  new_codes <- max(original_codes) + seq_along(new)
+
+  for (i in seq_along(new)) {
+
+    code <- new_codes[i]
+    label <- names(new)[i]
+
+    data[[paste0(question, "_rec_", code)]] <-
+      haven::labelled(
+        rep(NA_real_, nrow(data)),
+        labels = setNames(1, label),
+        label = paste0(
+          question_stem,
+          " - Selected Choice ",
+          label
+        )
+      )
+
+    option_codes[label] <- code
+
+    message("New category ", code, ": ", label)
+  }
+
+  # Combine existing and new recoding instructions
+  recodes <- c(existing, new)
+
+  source_text <- trimws(as.character(data[[text_var]]))
+
+  other_selected <- which(data[[other_var]] == 1)
+
+  rec_other_var <- paste0(question, "_rec_", other_code)
+
+  # Apply recoding
+  for (i in seq_along(recodes)) {
+
+    category <- names(recodes)[i]
+    code <- option_codes[[category]]
+
+    stopifnot(code != other_code)
+
+    responses <- trimws(recodes[[i]])
+
+    rows <- intersect(
+      other_selected,
+      which(source_text %in% responses)
+    )
+
+    target_var <- paste0(question, "_rec_", code)
+
+    data[[target_var]][rows] <- 1
+    data[[rec_other_var]][rows] <- NA
+
+    message(
+      category, ": ", length(rows), " responses matched"
+    )
+
+    # Flag text that did not match
+    unmatched <- setdiff(
+      responses,
+      source_text[other_selected]
+    )
+
+    if (length(unmatched) > 0) {
+      warning(
+        "Unmatched responses: ",
+        paste(unmatched, collapse = "; ")
+      )
+    }
+  }
+
+  # Display remaining Other responses
+  message("\nRemaining Other responses for ", question, ":")
+
+  remaining <- which(data[[rec_other_var]] == 1)
+
+  print(
+    tibble::as_tibble(data[remaining, text_var, drop = FALSE]),
+    n = Inf
+  )
+
+  return(data)
+}
+```
+
+
+
+
+```{r}
+#Look up existing response option labels
+
+get_options <- function(data, question) {
+
+  data |>
+    select(matches(paste0("^", question, "_\\d+$"))) |>
+    labelled::var_label() |>
+    unlist() |>
+    tibble::enframe(
+      name = "variable",
+      value = "response_option"
+    ) |>
+    mutate(
+      response_option = stringr::str_remove(
+        response_option,
+        ".* - Selected Choice "
+      )
+    )
+}
+```
+
+```{r}
+get_options(survey_data, "q42_family_identity_") |>
+  print(n = Inf)
+```
+
+```{r}
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q15_signup_reasons_11_text",
+  rec_suffix = "rec",
+  existing = list(
+    "A friend or family member recommended it" = c(
+      "A friend recommended"
+    ),
+
+    "I wanted help teaching Jewish traditions I don't know well myself" = c(
+      "I wanted help with traditions i don't know how to teach by myself"
+    )
+  ),
+
+  new = list(
+    "Exposure and connection to Jewish traditions and customs" = c(
+      "I wanted to connect my daughter to our Jewish heritage",
+      "Reinforce Jewish traditions and customs",
+      "Wanted Jewish (& Hebrew) content for my son",
+      "Teaching about holidays and values",
+      "I wanted more connection to Judaism",
+      "Nice to have exposure to Jewish culture and traditions in this way",
+      "We are decedent of Hebrew Israelite, so I needed to continue teaching & guiding my children as such.",
+      "We love our spiritual connection with Hashem and enjoy living with and within that",
+      "Ensuring books being read included Jewish characters amongst all other books on the shelf",
+      "I want to provide as much immersive Jewish content to my child as possible",
+      "Raising my child with Jewish education is important to me and I wanted the books to help with education and exposure.",
+      "I want to reinforce Judaism in as many ways as possible in our home. I don’t always have the time to go to the library before each Jewish holiday to find applicable books. PJ library is an easy way to incorporate Jewish learning into our daily/nightly book reading which helps reinforce our family’s Jewish identity."
+    ),
+    
+    "Resource for my non-Jewish partner" = c(
+      "Non Jewish partner so easy way to introduce ideas",
+      "I wanted something that my husband could also use as a resource to teach our kids (he is not Jewish, but we are both raising them Jewish so this helps us BOTH be able to teach them)",
+      "My husband is Jewish and I am not.",
+      "Non Jewish partner so easy way to introduce ideas",
+      "To help teach my wife about Judaism"
+    ),
+
+    "To have Jewish books in our home" = c(
+      "I appreciate having books with Jewish content even though we already have a rich, religious life",
+      "We wanted stories that highlight Jewish culture and authors and don't know where else to access these",
+      "I appreciate having books with Jewish content even though we already have a rich, religious life",
+      "I want her bookshelf to reflect her traditions",
+      "It ensures Jewish books are in our home, and I love that our kids already have a whole library of Jewish books",
+      "Jewish books are hard to find.",
+      "There were very few Jewish pictures books when I was a kid. I resented not having my culture represented in any of the books, especially when I was given a book in December by teachers. I wanted my children to be surrounded by Jewish books.",
+      "Typically, I wanted a variety of Jewish books. Our local library doesn’t carry very much and it tends to be a little cliché. The books from PJ library have been much more diverse and authentic.",
+      "We felt that having a decent percent of our children's books be Jewish is important for making Judaism normal and assumed and we couldn't afford to buy so many books or even know what books to buy",
+      "We wanted a large library of Jewish books for our children to have and share",
+      "We wanted stories that highlight Jewish culture and authors and don't know where else to access these"
+    )
+  )
+)
+```
+
+```{r}
+#recode type of characters in books
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q19_characters_8_text",
+  rec_suffix = "rec",
+  existing = list(
+    "Jewish people living in families and households with people who are not Jewish" = c(
+      "Characters of multi religion based households",
+      "Christian and jews together..",
+      "Interfaith",
+      "Interfaith families",
+      "Interfaith families raising a Jewish child",
+      "More interfaith families especially around Chanukah.",
+      "People with a jewish mother and a non Jewish father",
+      "Someone who is half Jewish and half something else",
+      "Main character growing up in multi-ethnic interfaith household- my parents are Jewish and Christian and my husbands parents are Hindu- would like my child to be able to identify with characters despite not being 100% Azkhenazi and despite not having formal religious education as we my husband and I are both atheist and will not be giving formal education to our child"
+    ),
+    "People with more traditional Jewish practices" = c (
+      "I do not like seeing characters who are not living a traditional jewish life",
+      "Books where More *traditional* Jewish values are embraced without having to also “accommodate”",
+      "Characters that would fall under the conservative/masworthy traditions.",
+      "I've seen little to no orthodox representation.",
+      "Israeli characters, Orthodox Jews living in contemporary times",
+      "Modern orthodox",
+      "More orthodox jews",
+      "Modern orthodox culture",
+      "Modern orthodox Jewish books",
+      "More religious Jews",
+      "More religious and not as confusing for children",
+      "Not just traditional but the richness of the Orthodox world. There are many specialized authors who do this and a lot of the people I have met who access PJ Library seem to be lacking in this area of experience and knowledge such that it makes for a space that would complement knowledge that they don't know they are missing and help with understanding others who are not necessarily understood in the base of most PJ library readers",
+      "Orthodox",
+      "People with more orthodox traditions and that dress more orthodox",
+      "Orthodox Jewish characters",
+      "Orthodox Jews, yeshivish and heimishe characters",
+      "Orthodox jews",
+      "Showing orthodox families",
+      "Sephardic characters , Hasidic or orthodox characters",
+      "Ultra orthodox, religious Zionists, use the platform to expose our children to all types of Jews",
+      "Would love to see a religious single mom by choice family, since that's what we are! Would also love to continue seeing more families of mixed levels of observance all celebrating holidays/shabbat together!",
+      "Would LOVE a book about a fairly observant Jewish family that creates a blended family with children/stepparents who are not Jewish",
+      "moms with headcoverings. Kippah you see a lot, but my daughter rarely sees a family that looks hers with the mom wearing a tichel.",
+      "more orthodox jewish representation",
+      "orthodox jewish books",
+      "religious jews",
+      "ultra orthodox"
+    ),
+    "Jewish people living in different family structures (e.g., single parent, foster, adoptive, stepfamilies)" = c(
+      "Solo parents by choice",
+      "Single moms",
+      "Single mom"
+    )
+  ),
+
+  new = list(
+    "Jewish characters with differing abilities (e.g., neurodiversity, deaf, disabled)" = c(
+      "Neurodiverse jews",
+      "Autism character",
+      "Character with disability",
+      "Children with disabilities being included in the Jewish community",
+      "Children with disabilities like deaf",
+      "Disabled",
+      "Disabled characters",
+      "Disabled family members. We have a deaf child",
+      "Jewish people with disabilities",
+      "Neurodivergent",
+      "Neurodiverse",
+      "Neurodiverse characters",
+      "more kids with disabilities, medical conditions, syndromes, etc",
+      "Jewish teenager/tween with ADHD",
+      "Jews living with disabilities"
+    ),
+    "Israel and Israeli Families" = c(
+      "Books about Israel",
+      "Books about Jewish kids in Israel and Jewish cooking",
+      "Israeli",
+      "Israeli characters, Orthodox Jews living in contemporary times",
+      "Israeli families!",
+      "Israeli life",
+      "More Israeli books with some or even ones un Hebrew",
+      "More Israeli content",
+      "about Israel",
+      "More about Israel! :)",
+      "More history and focus on ancestorial land especially how it roots Jews to Israel"
+    ),
+    "Animals" = c(
+      "Animals. Lots of animals. Anthropomorphic animals!",
+      "Cats!",
+      "Include pets",
+      "Pets! and/or Animals",
+      "When there are books using animals to tell the story like Lenny and Benny which was about rabbits we also liked the latka family and horse for Chanukah",
+      "more cats!"
+    ),
+    "Books in Hebrew" = c(
+      "Hebrew please!!",
+      "Hebrew speakers!!",
+      "I would love to see books available in Hebrew",
+      "More Hebrew",
+      "More Israeli books with some or even ones un Hebrew"
+    ),
+    "Jewish people living in areas as the minority culture" = c(
+      "Jewish families who are struggling financially. Also Jewish families who live among non-Jews.",
+      "Jewish families who live in small Jewish communities with non Jewish neighbors and teachers",
+      "Jewish children living in rural areas or in areas where they don't know many Jews - only Jewish kid in class, only kid that doesn't believe in Santa, etc.",
+      "Jewish Children who live amongst friends who aren't Jewish. feeling left out etc.",
+      "Jewish kids raised in diverse communities and maintaining Jewish identity",
+      "Jewish people living in areas as the minority culture and dealing with their culture being unknown or misunderstood.",
+      "Kids who are the only Jews at their school",
+      "Reformed Jews who don’t live around many non Orthodox Jews and mostly Christian’s",
+      "jewish people in a secular world as my kids enter public school and have these experiences",
+      "jewish people living in societies that are not jewish"
+    )
+  )
+)
+```
+
+```{r}
+
+survey_data |> 
+  tabyl(q19_characters_8_text)
+
+```
+
+```{r}
+#recode why not attend local sponsored events
+
+survey_data |> 
+  tabyl(q26_no_local_event_8_text)
+
+```
+
+
+```{r}
+#recode why not attend local sponsored events
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q26_no_local_event_8_text",
+  rec_suffix = "rec",
+  existing = list(
+    "We were unsure whether our family would feel comfortable or welcome"= c(
+      "All group leaders on emails sound lovely and kind. I’m Catholic and my husband is Jewish and born/spent childhood in Israel. I guess I’m afraid it seems like our representation isn’t not as strong as parents who are both Jewish. This is just my own projection, though-absolutely no one made me feel this way.",
+      "Attended one in the past and got IGNORED, felt UNWELCOMED, so never attended again",
+      "Based on all the woke books I don't default to trusting PJ Library as a content provider",
+      "I attended one a few years ago and felt very out of place. It felt like a very showy country club vibe and I was the only mom there by myself, I felt unwelcome at some level.",
+      "I don't feel like they are geared toward orthodox Jews",
+      "Our family would not be welcome given our political convictions.",
+      "Not sure what sort political agenda would be pushed.",
+      "Out Jewish community is very cliquish and we don't enjoy socializing with them.",
+      "We do not feel we would be welcomed as antizionist Jews"
+  ),
+  "The location was too far away"= c(
+    "we live 4 hours from the nearest events",
+    "We need some events in Port Washington, Great Neck, or Roslyn. Not just NYC",
+    "We live an hour and a half away, making it quite hard."
+  )
+  ),
+  new = list(
+    "Not aware" = c(
+      "Did not fi d out about the event",
+      "Did not hear of specific events in my area",
+      "Did not know about any",
+      "Did not know of one",
+      "Did not know that events were available",
+      "Did not know there was an event",
+      "Did not know there were any",
+      "Did not realize events were happening.",
+      "Didn't know about any",
+      "Didn't know about them",
+      "Didn't know library events exist, and live in an area where there is little to no Jewish community",
+      "Didn't know of any",
+      "Didn't know of any that were being held nearby",
+      "Didn't know these programs were offered",
+      "Didnt know about event",
+      "Didn’t even know about",
+      "Didn’t know about any",
+      "Didn’t know about it",
+      "Didn’t know about them",
+      "Didn’t know about them!",
+      "Didn’t know about those",
+      "Didn’t know it existed",
+      "Didn’t know it was happening",
+      "Didn’t know of any",
+      "Didn’t know of in person events",
+      "Didn’t know there were any",
+      "Didn’t know there were events",
+      "Didn’t look up when events were happening etc",
+      "Don’t know about any events",
+      "Don’t know about any events happening",
+      "Don’t know about them!",
+      "Don’t know of any near me",
+      "Haven’t heard of many",
+      "Haven’t looked into them",
+      "I am not aware of local PJ Library events. We would go if I knew of any.",
+      "I am unaware of any offered in our area.",
+      "I can't think of any that I recall considering",
+      "I have never known of any local events in our area",
+      "I did not know of any",
+      "I did not know there was this",
+      "I did not see any advertised",
+      "I didn't hear about any",
+      "I didn't know how to find them. Many were for kids older than my child.",
+      "I didn’t knoe",
+      "I didn’t know about them",
+      "I didn’t know much about them",
+      "I didn’t know there were any",
+      "I didn’t know they existed",
+      "I do not know where the closest one is located",
+      "I don't know that I knew of any, specifically, but may have dismissed them if inconvenient.",
+      "I don’t know of any local.",
+      "I don’t think any were offered in our area",
+      "I don’t think there are any local events",
+      "I haven't heard of any events near me",
+      "I haven't heard of any local events",
+      "I haven’t been aware of a local event",
+      "I haven’t looked at any events",
+      "I was not aware of any events",
+      "I was not aware of any events local to me",
+      "I was not aware of them but would love to attend.",
+      "I wasn't aware",
+      "I wasn't aware of any.",
+      "I wasn’t aware",
+      "I'm not sure I know about them",
+      "I’m not aware of any offered in my area",
+      "I’m not sure I’ve revived a recent email about any. But cost is a factor right now.",
+      "I’m not sure that I’ve seen any events on the emails!",
+      "I’m unaware of events",
+      "Never heard of it",
+      "Not aware",
+      "Not aware of any",
+      "Not aware of any events",
+      "Not aware of any in our area",
+      "Not aware of any near us",
+      "Not aware of events",
+      "Not aware of events near me",
+      "Not aware of specific PJ Library events (or aware that PJ Library sponsored an event we attended)",
+      "Not aware of them",
+      "Not sure I was aware of them",
+      "Unaware of events",
+      "Unsure if we were the right audience for it (kids too old)",
+      "Unaware of these",
+      "Was not aware",
+      "Was not aware of any local events",
+      "Was not aware of events",
+      "Was not immediately aware of them! How are they being promoted?",
+      "Was t aware. Only aware of books and micro grants for get together",
+      "Wasn't aware of event",
+      "Wasn’t aware of all events and times",
+      "Wasn’t aware of events",
+      "We did not hear about the events",
+      "We didn't know about them",
+      "We didn’t know about any events",
+      "We didn’t know about them",
+      "We didn’t know of any.",
+      "We were unaware of any events taking place",
+      "Weren't aware of any events",
+      "Weren’t made aware of them",
+      "What event?",
+      "What events?",
+      "didn't know about them",
+      "didnt know about them",
+      "events?????",
+      "i’m not always or typically aware of them",
+      "not aware and not sure if they would align with our religious values",
+      "not aware of any",
+      "not aware of them",
+      "not notified of the event",
+      "unaware of the events",
+      "unaware of them",
+      "wasn't aware",
+      "wasnt aware of a local event",
+      "Didn’t know both them",
+      "Didn’t know about them."
+  ),
+  "No events happened" = c(
+      "Haven't seen any events in our area recently",
+      "Haven't seen one",
+      "I don't think there have been any",
+      "I don’t believe our community has any",
+      "No events in our area",
+      "None I heard of near me.",
+      "None that we know of or only geared towards tots",
+      "None near us",
+      "None in our area",
+      "None in area",
+      "Not available in my area",
+      "Not sure there are events here.",
+      "Nothing in my area",
+      "There are no activities in my area",
+      "There are no local events (I’m in a small town)",
+      "There are none in our area",
+      "There are none in our area.",
+      "There are none local to me",
+      "There are none where I live",
+      "There arent any events near by us!",
+      "There aren’t any I know of",
+      "There hasn't been one in my area that I'm aware of",
+      "There haven’t been any in our area",
+      "There were none",
+      "here were none offered here in Puerto Rico",
+      "We don't have these in our area",
+      "We haven't been invited to any",
+      "We haven’t seen pj library events being offered",
+      "We were never informed of events",
+      "have ‘t heard of any recently",
+      "i didn't know of any events/programs near me",
+      "i haven't seen any events",
+      "no events near",
+      "none near us",
+      "not any in our area"
+  ),
+  "Busy/Do not have time to attend" = c(
+      "Already over-scheduled",
+      "Busy",
+      "Busy with other life requirements",
+      "Busy lives",
+      "Full calendar",
+      "It always feels like life is just too busy already!",
+      "Just busy!",
+      "Lots of other commitments/work.",
+      "No time",
+      "Over scheduled",
+      "So busy",
+      "Too busy",
+      "Too many commitments already",
+      "Too busy with sports and other engagement",
+      "We are just really busy and navigating single parenthood household",
+      "just overloaded with events already",
+      "just too busy",
+      "just too busy to do much iwth a new baby",
+      "schedules too busy",
+      "too busy",
+      "too many other obligations/limited time",
+      "we are very busy!"
+  ),
+  "Have other Jewish activities/commitments" = c(
+      "Are fully Jewishly active elsewhere.",
+      "Busy and already engaged through our synagogue",
+      "Don’t need more events in my community",
+      "I live in a very Jewish community and don’t need special events to connect",
+      "Interested in prioritizing other types of Jewish gatherings",
+      "My Jewish life cup is already filled by participation in shul, school, Jewish federation etc",
+      "We already go to Chabad events so it’s just a matter of how many events we can go to",
+      "We already have a full calendar of Jewish events!",
+      "We are already active in Jewish life in other ways with other groups.",
+      "We are already engaged in our Jewish community in a way that feels satisfying",
+      "We are ultra religious, so we probably don't fit into that circle. Also, we already go to such gatherings.",
+      "We are very affiliated and not the target audience",
+      "We attend events through our temple",
+      "We do a lot of synagogue events over PJ Library",
+      "We have a local Israeli community so we do not feel the need for more face to face interactions",
+      "We have enough Jewish events in our own Jewish community",
+      "We host our own PJ Library Get Together Shabbat gatherings for other families instead.",
+      "We were attending different Jewish events.",
+      "i haven't seen PJ library events posted but we also are a bit over scheduled so prob wouldn't prioritize it over, say, an event at their jewish school",
+      "we have lots of ways that we connect Jewishly and a full schedule, so not looking for more at this time",
+      "we usually attend events related to our Hebrew School"
+  ),
+  "Not age appropriate" = c(
+      "Age above 1-2 years old activities",
+      "Are child was on the younger side. Now that she is a toddler we will be attending.",
+      "Events seem geared towards babies or toddlers",
+      "Feel like the kids veer younger",
+      "For too young ages",
+      "For younger kids",
+      "Geared toward younger children",
+      "I think the events were geared for kids older than my son who is 14 months",
+      "I’m not sure I’ve seen any appropriate for our family’s age.",
+      "Just get so busy! Always wanted to go when kids were little.  Not as many options for older kids, but my 11 yo old would love if there was a book club for PJLocally",
+      "Kids are aging out",
+      "Kids are beginning to age out",
+      "Kids are too big now",
+      "Kids feel too big for the activity.  They've aged out, but don't want to participate as leaders (despite my encouragement to do so.)",
+      "Kids too old",
+      "Most of the local events are for younger kids. We have been taking part in synagogue events, both internal and with other local synagogues. I don't believe PJ co-sponsored any.",
+      "My children are too old",
+      "My children were too old for the events offered",
+      "My kids are older and only want to go to events if their friends are there.",
+      "My kids are too old program team made for little kids",
+      "Events were often scheduled during religious school time and my kids were rarely the right age for the programs.",
+      "Not age appropriate for my child",
+      "Not the right age",
+      "Our son is 12 now & the events seemed geared for younger kids",
+      "Programs locally are only for young children and my youngest is 10. We miss them.",
+      "Programs were aimed at younger kids",
+      "Seemed like it was littler kids",
+      "Seemed more appropriate for younger children",
+      "Seems mostly for younger children",
+      "They are aimed at younger kids like 5 and younger.",
+      "They are geared towards kids younger than mine",
+      "We did a lot when her son was younger. But it seems like all of the events are for children much younger than him. I feel sad about this, and wish he could connect with more Jewish children his age without having to go to Hebrew school",
+      "When events are at a convenient time, they all seem too young for both of my children.",
+      "Worried about exposure to cold/flu/etc. worried my kids are too young to meaningfully participate.",
+      "children too young",
+      "events are aimed toward younger kids",
+      "events too young for my child",
+      "have there been any events approproate for 10-12 year olds?"
+  ),
+  "Not Interested" = c(
+      "No desire",
+      "Not Interested",
+      "Just too busy and not very interested",
+      "Not interested",
+      "Not interested in the particular events",
+      "The event didn’t interest me",
+      "Most don't interest my daughter",
+      "We are not interested",
+      "We are not social.",
+      "not interested",
+      "not interested in in-person events"
+  ),
+  "Scheduling conflits" = c(
+      "Conflict with scheduling",
+      "Didn’t work With our schedule but hopefully the next one will",
+      "Didn’t work for our schedule",
+      "General scheduling conflicts",
+      "My daughters nap time",
+      "Other obligations at the time",
+      "There has been one event near us (in Guilford, CT) and we were sent an email a few days beforehand, so we already had plans. That was the one and only event near us that I’ve seen (Branford, CT)",
+      "Was busy those days but have gotten the invites and the program/events look fun, keep it up!"
+  ),
+  "My child(ren) have special needs" =c(
+    "Have children with disabilities (autism)",
+    "My child has special needs",
+    "My children are autistic and it’s difficult to bring them places",
+    "The events are not accessible for disabled families",
+    "There are health issues in our family that mean we don't go to any sort of non-Zoom event very often",
+    "Because of her autism my daughter often struggles to go out or engage in social activities like these which makes it even more difficult to attend generally. I desperately want to attend an event with my daughter though, or to find another way to connect with local Jewish families."
+  ),
+  "Events were on Shabbat or not reliougsly observant enough" =c(
+    "It usually falls on shabbat and we do not travel on Shabbat. We are always excited to come but wish it were at a more inclusive day",
+    "Programs in my area are on Sgabbat and not accessible to us as a religious family",
+    "They aren't kosher",
+    "We're religious, while our local chapter is not.",
+    "The events are largely Reform/Conservative and not really in line with the Chabad household we are.",
+    "Not orthodox"
+  )
+  )
+)
+```
+
+
+
+```{r}
+#recode why not hosted get together
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q15_signup_reasons_11_text",
+  rec_suffix = "rec",
+  existing = list(
+    "I was not aware of the Get Together microgrants" = c(
+      "I didn't know about this program.",
+      "I don’t know what these are",
+      ""
+    ),
+    "I did not have other Jewish families to get together with" = c(
+      "I’m not aware of any other Jewish people where I live",
+      "I would love to host but I don’t have any Jewish friends that live nearby",
+      "No other Jewish families within our location",
+      "Very very few Jewish lived where we lived until a little while ago. Hoping to make more Jewish friends.",
+      "Wasn’t sure how to apply, and our Jewish friends don’t have kids."
+    ),
+    "We were not interested in hosting" = c(
+      "I am overwhelmed by the thought of hosting",
+      "I am very introverted",
+      ""
+    ),
+    "The process seemed too complicated or unclear"=c(
+      ""
+    )
+  ),
+  new = list(
+    "Don't have the time or capacity to host"=c(
+      "Busy!",
+      "Busy schedules",
+      "I am too busy already",
+      "Interested but haven’t had the time",
+      "It has been challenging time wise",
+      "It's hard to find time with all the other events, activities for my child",
+      "Just too busy",
+      "Lack of time and energy planning",
+      "Lack of time to plan event",
+      "No available time",
+      "No time, feels a bit challenging to host an event",
+      "Not enough time to host",
+      "Not enough time!",
+      "No available time",
+      "Haven’t scheduled one due to time constraints and effort needed",
+      "Honestly just a lack of time and energy with a busy multi generational family",
+      "Hosting is time consuming for us right now, but in the future I'd like to host",
+      "I don't have time to organize anything",
+      "Mostly just a lack of time to put things together. I’d love to do it eventually",
+      "Too busy",
+      "Too busy to find two other Jewish families to join at the same time.",
+      "Too busy to organize a get together",
+      "Too busy.",
+      "Time constraint",
+      "Time and planning",
+      "Time"
+    ),
+    "House is not conducive to hosting" =c(
+      "House under construction",
+      "1) tiny apartment 2) we're on SSI and receiving money can actually hurt us more than help due to bureaucracy",
+      "Limited space to host",
+      "My apartment is too small",
+      "My house is disorganized.",
+      "My house is too small to accommodate two additional families, so we gather with one additional family at a time.",
+      "My son is one and I have no space to host",
+      "Our apartment is very small.",
+      "Our home is too small",
+      "Our house is really small and I'd really like to buy it seems hard to make it a nice hosting space",
+      "Small home",
+      "Space. I don’t have enough room for more hosting more than one family in our home.",
+      "Space issues sometimes hosting two additional families is hard. We often host one.",
+      "Tiny flat",
+      "Too small of a space",
+      "We live in a small space that isn't optimal for hosting / we do a lot at JCC and temple",
+      "did not have space to make an event. Interested in doing so another time"
+    ),
+    "Didn't want/need the financial resouces" =c(
+      "Could afford on my own so didn't want to take resources from someone else!",
+      "Did not need the micro grant to do so.",
+      "Didn't feel like I needed the financial support or incentive",
+      "Didn't want to take away from others using it :)",
+      "Felt bad applying for funding for something I already do, when others may need it",
+      "Have gatherings but don’t need funds- leaving for others",
+      "Have hosted parties and family gatherings but want to leave grants for others",
+      "I don't need to use donations for my own gatherings.",
+      "I feel that other people could use the money more, we live in a city with a variety of Jewish options already, and have Jewish friends already",
+      "I mean I love the idea of micro grants. But the $100 dollars isn’t what’s stopping me from hosting, it’s the prep work in general. If I can get passed the work involved to host an event, the $100 is an after thought and I would just as soon leave it for another family with greater need",
+      "Save money for others to host. We are in a financial position to host our own event.",
+      "This is already part of my regular life. I did not want to take funding from someone else who might not otherwise be able to create Jewish life in this way.",
+      "We already hosted, and didn't feel comfortable being paid to do a mitzvah.",
+      "We donate to PJ library because we are lucky enough to be in a position to do so. Taking the money back from the organization seems odd to us when it is not needed.",
+      "We don’t need the assistance",
+      "We engage with many Jewish families but don't need to take money for it",
+      "We hosted gatherings, just didn't want to take the funding.",
+      "We just don't need the help, and would rather leave those funds for families that do",
+      "We want them to go to families with the greatest needs.",
+      "this is something we do organically; will leave microgrants for others who are less likely to do this without a nudge!"
+    ),
+    "Tried in the past and was not reinbursed"= c(
+      "Applied once, but didn't get a response",
+      "I did and I forgot to take pictures. I'll do it in the future",
+      "I applied in the past and was denied",
+      "I have hosted events and applied for the micro grants, but they were not granted.  I'm not sure why.",
+      "I have hosted. Lost link; passed deadline",
+      "I hosted one and tried to get reimbursed but PJ Library was in the process of changing the system; I was told I then sent in my reimbursement form too late to be compensated. It was very annoying b/c there was no doubt that I had hosted families. It was unclear to me why I could not be reimbursed for my efforts. Thank you.",
+      "The link never worked to submit",
+      "We have and applied for funding, but were told too many Jewish families attended for us to be eligible. Seems silly, especially since our local PJ Library point person told us to apply.",
+      "We hosted 2. 1 got declined. I am going to submit for Hanukkah now",
+      "We tried but were told we missed the deadline and were supposed to apply a year in advance so we gave up"
+    ),
+    "Already get together, don't think to apply for a microgrant" =c(
+      "Having our Jewish friends over for playdates and shabbat meals is something we already do, so it's not in my head to apply for a grant to do it.",
+      "Haven’t thought about this when we do host",
+      "I don’t think about it",
+      "I forgot to apply for the grant this year. In the past we have enjoyed using the grants to host other families",
+      "I have hosted but I have not applied for micro grant",
+      "I keep forgetting it's available"
+    )
+  )
+)
+
+
+survey_data |> 
+  tabyl(q27_no_get_together_8_text)
+
+```
+
+```{r}
+#recode religious/cultural identity
+
+survey_data |> 
+  tabyl(q41_which_identity_8_text)
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q15_signup_reasons_11_text",
+  rec_suffix = "rec",
+  existing = list(
+    "Christian/Christianity"= c(
+      "American Christian holidays",
+      "American, vaguely Christian on dad's side",
+      "Americanized Christian holidays but no church of Jesus etc",
+      "Christian",
+      "Christian - but only celebrating christmas and easter, I don't know which category this would fall into",
+      "Christian - my mom is Lutheran, but I was raised interfaith so I do not know enough about Lutheranism to have my child identify with that vs general Christian",
+      "Christian close to non denominational",
+      "Christian cultural but not religious traditions, eg going to Easter egg hunts",
+      "Christian cultures but not religion",
+      "Christian traditions in general",
+      "Christian, we are not teaching a section of Christianity",
+      "Christian; Messianic Jewish",
+      "Christian/Messianic",
+      "Generally celebrate Christmas and Easter in a secular way",
+      "LIGHT Christianity for my husband (Jewish with a Christmas tree)",
+      "Methodist (Christianity)",
+      "Non denominational Christian",
+      "Non denominational Christian (Easter, Xmas)",
+      "Non-denominational Christian",
+      "Secular Christian holidays (Xmas, Easter)",
+      "Some secular Christian traditions with paternal grandparents",
+      "Ukrainian - including some exposure to christian traditions",
+      "Understanding of Christianity",
+      "We celebrate Christmas, not religiously",
+      "We celebrate a lot of the Christian holidays also but as a reason to celebrate not the religious beliefs of the holidays.",
+      "We celebrate all of the holidays, including Asian and Christian. I try not to bring Jesus Christ into the conversation, but I do incorporate teachings of giving and sharing and loving.",
+      "culturally celebrating Christian holidays without the religious element",
+      "general christian, her mother is",
+      "generic christian",
+      "nominally Christian",
+      "non religious christian",
+      "",
+      "",
+      "",
+      ""
+    ),
+      "Catholic"= c(
+        "Celebrate other holidays because paternal grandfather is Catholic"
+      )
+  ),
+  new = list()
+)
+
+```
+
+```{r}
+#recode family identity
+
+survey_data |> 
+  tabyl(q42_family_identity_6_text)
+
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q15_signup_reasons_11_text",
+  rec_suffix = "rec",
+  existing = list(),
+  new = list()
+)
+```
+
+```{r}
+#recode family terms
+
+survey_data |> 
+  tabyl(q43_family_terms_7_text)
+
+
+  data = survey_data,
+  text_var = "q15_signup_reasons_11_text",
+  rec_suffix = "rec",
+  existing = list(),
+  new = list()
+)
+```
+
+
+```{r}
+#recode Jewish holidays
+
+survey_data |> 
+  tabyl(q45_jewish_holidays_7_text)
+
+```
+
+```{r}
+#recode other holidays
+
+survey_data |> 
+  tabyl(q46_other_holidays_9_text)
+
+```
+
+
+```{r}
+#recode denominations
+
+survey_data |> 
+  tabyl(q48_denomination_10_text)
+
+```
+
+
+```{r}
+#recode gender - self
+
+survey_data |> 
+  tabyl(q57_self_gender_4_text)
+
+```
+
+```{r}
+#recode gender - partner
+
+survey_data |> 
+  tabyl(q58_partner_gender_4_text)
+
+```
+
+```{r}
+#recode jewish ethnicity
+
+survey_data |> 
+  tabyl(q59_jewish_ethnicity_4_text)
+
+```
+
+
+```{r}
+#recode race - US
+
+survey_data |> 
+  tabyl(q60_race_us_7_text)
+
+```
+
+```{r}
+#recode race - CA
+
+survey_data |> 
+  tabyl(q61_race_ca_6_text)
+
+
+```
+
+```{r}
+#recode race - UK
+
+survey_data |> 
+  tabyl(q62_race_uk_4_text)
+
+```
+
+
+```{r}
+#recode race - AU/NZ
+
+survey_data |> 
+  tabyl(q63_race_aunz_7_text)
+
+```
+
+
+
+```{r}
+#recode language
+
+survey_data |> 
+  tabyl(q69_home_languages_12_text)
+
+```
