@@ -173,6 +173,10 @@ survey_data <- recode_other(
   rec_suffix = "rec",
   existing = list(
     "Jewish people living in families and households with people who are not Jewish" = c(
+      pattern = c(
+        "Interfaith"
+      ),
+      exact = c(
       "Characters of multi religion based households",
       "Christian and jews together..",
       "Interfaith",
@@ -182,8 +186,13 @@ survey_data <- recode_other(
       "People with a jewish mother and a non Jewish father",
       "Someone who is half Jewish and half something else",
       "Main character growing up in multi-ethnic interfaith household- my parents are Jewish and Christian and my husbands parents are Hindu- would like my child to be able to identify with characters despite not being 100% Azkhenazi and despite not having formal religious education as we my husband and I are both atheist and will not be giving formal education to our child"
+    )
     ),
     "People with more traditional Jewish practices" = c (
+      pattern =c(
+      "orthodox"
+      ),
+      exact =c(
       "I do not like seeing characters who are not living a traditional jewish life",
       "Books where More *traditional* Jewish values are embraced without having to also “accommodate”",
       "Characters that would fall under the conservative/masworthy traditions.",
@@ -211,16 +220,28 @@ survey_data <- recode_other(
       "orthodox jewish books",
       "religious jews",
       "ultra orthodox"
+    )
     ),
     "Jewish people living in different family structures (e.g., single parent, foster, adoptive, stepfamilies)" = c(
+      pattern =c(
+        "Single mom"
+      ),
+      exact = c(
       "Solo parents by choice",
       "Single moms",
       "Single mom"
     )
+  )
   ),
 
   new = list(
     "Jewish characters with differing abilities (e.g., neurodiversity, deaf, disabled)" = c(
+      pattern =c(
+        "Disable",
+        "disabilit",
+        "Neurodiverse"
+      ),
+      exact =c(
       "Neurodiverse jews",
       "Autism character",
       "Character with disability",
@@ -236,8 +257,13 @@ survey_data <- recode_other(
       "more kids with disabilities, medical conditions, syndromes, etc",
       "Jewish teenager/tween with ADHD",
       "Jews living with disabilities"
+    )
     ),
     "Israel and Israeli Families" = c(
+      pattern = c(
+        "Israel"
+      ),
+      exact = c(
       "Books about Israel",
       "Books about Jewish kids in Israel and Jewish cooking",
       "Israeli",
@@ -249,6 +275,7 @@ survey_data <- recode_other(
       "about Israel",
       "More about Israel! :)",
       "More history and focus on ancestorial land especially how it roots Jews to Israel"
+    )
     ),
     "Animals" = c(
       "Animals. Lots of animals. Anthropomorphic animals!",
@@ -259,11 +286,16 @@ survey_data <- recode_other(
       "more cats!"
     ),
     "Books in Hebrew" = c(
+      pattern = c(
+      "Hebrew"
+      ),
+      exact = c(
       "Hebrew please!!",
       "Hebrew speakers!!",
       "I would love to see books available in Hebrew",
       "More Hebrew",
       "More Israeli books with some or even ones un Hebrew"
+    )
     ),
     "Jewish people living in areas as the minority culture" = c(
       "Jewish families who are struggling financially. Also Jewish families who live among non-Jews.",
@@ -279,14 +311,9 @@ survey_data <- recode_other(
     )
   )
 )
-```
-
-```{r}
-
-survey_data |> 
-  tabyl(q19_characters_8_text)
 
 ```
+
 
 ```{r}
 #recode why not attend local sponsored events
@@ -325,111 +352,54 @@ survey_data <- recode_other(
     "Not aware" = list(
   pattern = c(
     "^Was not aware",
-    "^Not aware",
+    "Not aware",
+    "Wasn['’]?t aware",
+    "Weren['’]?t aware",
+    "^I Did not know",
     "^Did not know",
-    "^Didn['’]?t know"
+    "^I Didn['’]?t know",
+    "Didn['’]?t know",
+    "^Don['’]?t know"
   ),
   exact = c(
     "What events?",
     "Never heard of it",
       "Did not fi d out about the event",
       "Did not hear of specific events in my area",
-      "Did not know about any",
-      "Did not know of one",
-      "Did not know that events were available",
-      "Did not know there was an event",
-      "Did not know there were any",
       "Did not realize events were happening.",
-      "Didn't know about any",
-      "Didn't know about them",
-      "Didn't know library events exist, and live in an area where there is little to no Jewish community",
-      "Didn't know of any",
-      "Didn't know of any that were being held nearby",
-      "Didn't know these programs were offered",
       "Didnt know about event",
-      "Didn’t even know about",
-      "Didn’t know about any",
-      "Didn’t know about it",
-      "Didn’t know about them",
-      "Didn’t know about them!",
-      "Didn’t know about those",
-      "Didn’t know it existed",
-      "Didn’t know it was happening",
-      "Didn’t know of any",
-      "Didn’t know of in person events",
-      "Didn’t know there were any",
-      "Didn’t know there were events",
       "Didn’t look up when events were happening etc",
-      "Don’t know about any events",
-      "Don’t know about any events happening",
-      "Don’t know about them!",
-      "Don’t know of any near me",
       "Haven’t heard of many",
       "Haven’t looked into them",
       "I am not aware of local PJ Library events. We would go if I knew of any.",
       "I am unaware of any offered in our area.",
       "I can't think of any that I recall considering",
       "I have never known of any local events in our area",
-      "I did not know of any",
-      "I did not know there was this",
       "I did not see any advertised",
       "I didn't hear about any",
-      "I didn't know how to find them. Many were for kids older than my child.",
       "I didn’t knoe",
-      "I didn’t know about them",
-      "I didn’t know much about them",
-      "I didn’t know there were any",
-      "I didn’t know they existed",
       "I do not know where the closest one is located",
       "I don't know that I knew of any, specifically, but may have dismissed them if inconvenient.",
-      "I don’t know of any local.",
       "I don’t think any were offered in our area",
       "I don’t think there are any local events",
       "I haven't heard of any events near me",
       "I haven't heard of any local events",
       "I haven’t been aware of a local event",
       "I haven’t looked at any events",
-      "I was not aware of any events",
-      "I was not aware of any events local to me",
-      "I was not aware of them but would love to attend.",
-      "I wasn't aware",
-      "I wasn't aware of any.",
-      "I wasn’t aware",
       "I'm not sure I know about them",
       "I’m not aware of any offered in my area",
       "I’m not sure I’ve revived a recent email about any. But cost is a factor right now.",
       "I’m not sure that I’ve seen any events on the emails!",
       "I’m unaware of events",
       "Never heard of it",
-      "Not aware",
-      "Not aware of any",
-      "Not aware of any events",
-      "Not aware of any in our area",
-      "Not aware of any near us",
-      "Not aware of events",
-      "Not aware of events near me",
-      "Not aware of specific PJ Library events (or aware that PJ Library sponsored an event we attended)",
-      "Not aware of them",
       "Not sure I was aware of them",
       "Unaware of events",
       "Unsure if we were the right audience for it (kids too old)",
       "Unaware of these",
-      "Was not aware",
-      "Was not aware of any local events",
-      "Was not aware of events",
       "Was not immediately aware of them! How are they being promoted?",
       "Was t aware. Only aware of books and micro grants for get together",
-      "Wasn't aware of event",
-      "Wasn’t aware of all events and times",
-      "Wasn’t aware of events",
       "We did not hear about the events",
-      "We didn't know about them",
-      "We didn’t know about any events",
-      "We didn’t know about them",
-      "We didn’t know of any.",
       "We were unaware of any events taking place",
-      "Weren't aware of any events",
-      "Weren’t made aware of them",
       "What event?",
       "What events?",
       "didn't know about them",
@@ -449,23 +419,23 @@ survey_data <- recode_other(
   )
   ),
   "No events happened" = c(
-      "Haven't seen any events in our area recently",
-      "Haven't seen one",
+    pattern = c(
+      "hav['’]?t seen",
+      "none in our area"
+    ),
+    exact = c(
       "I don't think there have been any",
       "I don’t believe our community has any",
       "No events in our area",
       "None I heard of near me.",
       "None that we know of or only geared towards tots",
       "None near us",
-      "None in our area",
       "None in area",
       "Not available in my area",
       "Not sure there are events here.",
       "Nothing in my area",
       "There are no activities in my area",
       "There are no local events (I’m in a small town)",
-      "There are none in our area",
-      "There are none in our area.",
       "There are none local to me",
       "There are none where I live",
       "There arent any events near by us!",
@@ -484,30 +454,22 @@ survey_data <- recode_other(
       "no events near",
       "none near us",
       "not any in our area"
+  )
   ),
   "Busy/Do not have time to attend" = c(
+    pattern = c(
+      "busy"
+    ),
+    exact =c(
       "Already over-scheduled",
-      "Busy",
-      "Busy with other life requirements",
-      "Busy lives",
       "Full calendar",
-      "It always feels like life is just too busy already!",
-      "Just busy!",
       "Lots of other commitments/work.",
       "No time",
       "Over scheduled",
-      "So busy",
-      "Too busy",
       "Too many commitments already",
-      "Too busy with sports and other engagement",
-      "We are just really busy and navigating single parenthood household",
       "just overloaded with events already",
-      "just too busy",
-      "just too busy to do much iwth a new baby",
-      "schedules too busy",
-      "too busy",
-      "too many other obligations/limited time",
-      "we are very busy!"
+      "too many other obligations/limited time"
+  )
   ),
   "Have other Jewish activities/commitments" = c(
       "Are fully Jewishly active elsewhere.",
@@ -573,17 +535,16 @@ survey_data <- recode_other(
       "have there been any events approproate for 10-12 year olds?"
   ),
   "Not Interested" = c(
+    pattern = c(
+      "not interested"
+    ),
+    exact = c(
       "No desire",
-      "Not Interested",
       "Just too busy and not very interested",
-      "Not interested",
-      "Not interested in the particular events",
       "The event didn’t interest me",
       "Most don't interest my daughter",
-      "We are not interested",
-      "We are not social.",
-      "not interested",
-      "not interested in in-person events"
+      "We are not social."
+  )
   ),
   "Scheduling conflits" = c(
       "Conflict with scheduling",
