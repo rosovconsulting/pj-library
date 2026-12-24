@@ -1171,6 +1171,9 @@ survey_data <- recode_other(
     "American Sign Language" = list(
       pattern = c(
         "sign"
+      ),
+      exact =c(
+        "ASL"
       )
     ),
     "Cantonese" = list(
