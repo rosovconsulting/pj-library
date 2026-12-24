@@ -45,9 +45,7 @@ clean_names()
 
 ```{r}
 #get cleaning function
-source("functions/recode_other.R")
-
-getwd()
+source("functions/pjl_recode_text_responses.R")
 ```
 
 
@@ -106,17 +104,8 @@ survey_data <- survey_data  |>
 
 
 #clean variables
-
-
-
-
-
 ```{r}
-
-```
-
-```{r}
-get_options(survey_data, "q42_family_identity_") |>
+get_options(survey_data, "q59_jewish_ethnicity") |>
   print(n = Inf)
 ```
 
@@ -333,7 +322,16 @@ survey_data <- recode_other(
   )
   ),
   new = list(
-    "Not aware" = c(
+    "Not aware" = list(
+  pattern = c(
+    "^Was not aware",
+    "^Not aware",
+    "^Did not know",
+    "^Didn['’]?t know"
+  ),
+  exact = c(
+    "What events?",
+    "Never heard of it",
       "Did not fi d out about the event",
       "Did not hear of specific events in my area",
       "Did not know about any",
@@ -448,6 +446,7 @@ survey_data <- recode_other(
       "wasnt aware of a local event",
       "Didn’t know both them",
       "Didn’t know about them."
+  )
   ),
   "No events happened" = c(
       "Haven't seen any events in our area recently",
@@ -758,6 +757,11 @@ survey_data <- recode_other(
   rec_suffix = "rec",
   existing = list(
     "Christian/Christianity"= c(
+      pattern=c(
+        "Christian",
+        "Christianity"
+      ),
+      exact = c(
       "American Christian holidays",
       "American, vaguely Christian on dad's side",
       "Americanized Christian holidays but no church of Jesus etc",
@@ -788,17 +792,14 @@ survey_data <- recode_other(
       "general christian, her mother is",
       "generic christian",
       "nominally Christian",
-      "non religious christian",
-      "",
-      "",
-      "",
-      ""
+      "non religious christian"
     ),
       "Catholic"= c(
         "Celebrate other holidays because paternal grandfather is Catholic"
       )
   ),
   new = list()
+)
 )
 
 ```
@@ -812,7 +813,7 @@ survey_data |>
 
 survey_data <- recode_other(
   data = survey_data,
-  text_var = "q15_signup_reasons_11_text",
+  text_var = "q42_family_identity_6_text",
   rec_suffix = "rec",
   existing = list(),
   new = list()
@@ -826,12 +827,51 @@ survey_data |>
   tabyl(q43_family_terms_7_text)
 
 
+survey_data <- recode_other(
   data = survey_data,
-  text_var = "q15_signup_reasons_11_text",
+  text_var = "q43_family_terms_7_text",
   rec_suffix = "rec",
-  existing = list(),
-  new = list()
+  existing = list(
+    "Intercultural"=c(
+      "Most Jewish orgs refer to us as interfaith, I think intercultural is a better fit."
+    )
+  ),
+  new = list(
+    "Interracial"= c(
+      "Interracial. We engage with Vietnamese cultural practices but my wife does not have a religion."
+  ),
+  "Multicultural"=c(
+    "Multicultural",
+    "Multiracial, multicultural, multiethnic, mixed race"
+  ),
+  "Multiracial"=c(
+    "Multiracial",
+    "Multiracial, multicultural, multiethnic, mixed race"
+  ),
+  "Multiethnic"=c(
+    "Multiracial, multicultural, multiethnic, mixed race"
+  ),
+  "Mixed race"=c(
+    "Multiracial, multicultural, multiethnic, mixed race"
+  ),
+  "Mixed-faith"=c(
+    "Mixed-faith"
+  ),
+  "Mixed religion"=c(
+    "Mixed religion"
+  ),
+  "Jewish"=c(
+    "I mean, I think for all intents and purposes we're a Jewish family.",
+    "Jewish",
+    "Jewish family because I am a Jewish mother. My partner is not Jewish but engages in Jewish practices with us. He was raised non-religious",
+    "Jewish family with interfaith parents",
+    "Just Jewish",
+    "Mostly Jewish",
+    "We are a Jewish family with some non-Jewish family members (i.e. my husband and my step-kids)"
+  )
 )
+)
+
 ```
 
 
@@ -849,14 +889,145 @@ survey_data |>
 survey_data |> 
   tabyl(q46_other_holidays_9_text)
 
-```
 
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q46_other_holidays_9_text",
+  rec_suffix = "rec",
+  existing = list(
+    "Christmas"=c(
+      "Christmas & Easter but NOT in my home",
+      "Christmas & Easter in a secular way with a tree and bunnies. We haven't talked to our son about the religious aspects.",
+      "Christmas and Easter but only for cultural connections not spiritual",
+      "Christmas ish",
+      "Christmas/Easter - Not in our home but with inlaws",
+      "New years; on dad's side: Halloween,  Thanksgiving, Christmas",
+      "We celebrate Christmas with my partner's family (not in our home)"
+    ),
+    "Easter"=c(
+      "Christmas & Easter but NOT in my home",
+      "Christmas & Easter in a secular way with a tree and bunnies. We haven't talked to our son about the religious aspects.",
+      "Christmas and Easter but only for cultural connections not spiritual",
+      "Christmas/Easter - Not in our home but with inlaws",
+      "Easter",
+      "",
+      ""
+    )
+  ),
+  new = list(
+    "American holidays (e.g., 4th of July, Thanksgiving, Halloween)"=c(
+      "4th july",
+      "American traditional holidays",
+      "Calendar New Year, July 4th",
+      "Halloween",
+      "Halloween, Fourth of July",
+      "Halloween, Thanksgiving",
+      "Halloween, Thanksgiving, 4th of July",
+      "Halloween, Thanksgiving, Valentine’s Day, Fourth of July",
+      "Halloween, Thanksgiving, secular New Years",
+      "Halloween, Valentine's Day, St. Patrick's Day",
+      "Halloween, thanksgiving,  Mardi gras",
+      "Halloween.",
+      "Halloween; News Years; Veterans Day; Memorial Day",
+      "July 4, Thanksgiving, Halloween",
+      "My kids trick-or-treat on Halloween.",
+      "New years; on dad's side: Halloween,  Thanksgiving, Christmas",
+      "Novi God (Russian New Year) and halloween",
+      "Thanksgiving",
+      "Thanksgiving and july 4",
+      "Thanksgiving!!! July 4.  MLK, Veterans, Memorial Days.",
+      "Thanksgiving, Halloween",
+      "Thanksgiving, Halloween, Valentines",
+      "Thanksgiving, Independence Day",
+      "Valentines Day, Halloween",
+      "solstice, Halloween, Dia de los Muertos",
+      "thanksgiving, it's important to show hakarat hatov to america for letting jews come here and succeed"
+    ),
+    "Lunar New Year"=c(
+      "Lunar New Year",
+      "Lunar New Year, Mid-Autumn Moon Festival",
+      "Lunar New Year, NYE/NYD",
+      "Lunar New Year; Mid Autumn Festival",
+      "Lunar new year",
+      "Lunar new year and mid autumn festival",
+      "Lunar new year, winter solstice, dragon boat festival, mid-autumn festival, lantern festival",
+      "Chinese new year and harvest moon",
+      "Chinese New Year",
+      "Chinese New Year, Mid-autumn festival (yes we have mixed up mooncakes and two new years)",
+      "Chinese new year",
+      "Chinese holidays",
+      "Chinese new year and harvest moon",
+      "Korean New Year, Harvest Festival",
+      "Moon Festival, Chinese new year"
+    ),
+    "Novi God (Russian New Year)" = c(
+      "New Year's (Russian version)",
+      "New years (Soviet roots)",
+      "Novi God (Russian New Year) and halloween",
+      "Novi God (Russian new year)",
+      "Novi god",
+      "Noviy God",
+      ""
+    ),
+    "Solstice"=c(
+     "Equinox and solstice",
+     "Lunar new year, winter solstice, dragon boat festival, mid-autumn festival, lantern festival",
+     "Solstice",
+     "Solstices & equinoxes",
+     "Winter and summer solstice",
+     "Winter solstice",
+     "solstice",
+     "solstice, Halloween, Dia de los Muertos"
+    ),
+    "Dia de los muertos" =c(
+      "Dia de los muertos",
+      "solstice, Halloween, Dia de los Muertos"
+    )
+  
+  )
+)
+
+```
 
 ```{r}
 #recode denominations
 
 survey_data |> 
   tabyl(q48_denomination_10_text)
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q48_denomination_10_text",
+  rec_suffix = "rec",
+  existing = list(
+    "Traditional"=c(
+      "Traditional?"
+    )
+  ),
+  new = list(
+    "Chabad"=c(
+      pattern = c(
+        "Chabad"
+      )
+    ),
+  "Humanist"=c(
+      pattern = c(
+        "Humanist"
+      )
+    ),
+  "Just Jewish/Secular"= c(
+    pattern = c(
+        "Just Jewish",
+        "Humanistic",
+        "Secular"
+      ),
+    exact = c(
+      "Non-religious"
+    )
+  )
+  )
+)
+
 
 ```
 
@@ -883,6 +1054,20 @@ survey_data |>
 survey_data |> 
   tabyl(q59_jewish_ethnicity_4_text)
 
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q59_jewish_ethnicity_4_text",
+  rec_suffix = "rec",
+  new = list(
+    "Converted" = list(
+      pattern = c(
+        "convert"
+      )
+    )
+  )
+)
+
 ```
 
 
@@ -892,6 +1077,36 @@ survey_data |>
 survey_data |> 
   tabyl(q60_race_us_7_text)
 
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q60_race_us_7_text",
+  rec_suffix = "rec",
+  new = list(
+    "Ashkenazi" = list(
+      pattern = c(
+        "ashk[ea]nazi"
+      )
+    ),
+    "Jewish" = list(
+      pattern = c(
+        "jewish",
+        "\\bjew\\b"
+      )
+    ),
+    "Hispanic/Latino" = list(
+      pattern = c(
+        "hispanic",
+        "latin"
+      )
+    ),
+    "Israeli" = list(
+      pattern = c(
+        "israel"
+      )
+    )
+  )
+)
+
 ```
 
 ```{r}
@@ -899,6 +1114,26 @@ survey_data |>
 
 survey_data |> 
   tabyl(q61_race_ca_6_text)
+
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q61_race_ca_6_text",
+  rec_suffix = "rec",
+  new = list(
+    "Jewish" = list(
+      pattern = c(
+        "jewish",
+        "\\bjew\\b"
+      )
+    ),
+    "Israeli" = list(
+      pattern = c(
+        "israel"
+      )
+    )
+  )
+)
 
 
 ```
@@ -927,5 +1162,28 @@ survey_data |>
 
 survey_data |> 
   tabyl(q69_home_languages_12_text)
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q69_home_languages_12_text",
+  rec_suffix = "rec",
+  new = list(
+    "American Sign Language" = list(
+      pattern = c(
+        "sign"
+      )
+    ),
+    "Cantonese" = list(
+      pattern = c(
+        "Cantonese"
+      )
+    ),
+    "Chinese" = list(
+      pattern = c(
+        "Chinese"
+      )
+    )
+  )
+)
 
 ```
