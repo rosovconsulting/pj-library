@@ -249,7 +249,7 @@ recode_other <- function(
     
     return(data)
   }
-
+}
   
   #Look up existing response option labels
   
