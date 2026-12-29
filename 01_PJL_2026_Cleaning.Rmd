@@ -35,7 +35,7 @@ data_path <- file.path(
 
 #read in raw data
 survey_data <- haven::read_sav(
-  file.path(data_path, "287-08_PJlibrary_subscriber_survey_20261215.sav")
+  file.path(data_path, "287-08_PJlibrary_subscriber_survey_20261229.sav")
 )
 
 #clean variable names
@@ -44,8 +44,9 @@ clean_names()
 ```
 
 ```{r}
-#get cleaning function
+#get cleaning functions
 source("functions/pjl_recode_text_responses.R")
+source("functions/pjl_recode_top2.R")
 ```
 
 
@@ -102,13 +103,132 @@ survey_data <- survey_data  |>
 #placeholder for case removal
 ```
 
-
-#clean variables
+#top 2
 ```{r}
-get_options(survey_data, "q59_jewish_ethnicity") |>
+survey_data <- recode_binary(
+  data = survey_data,
+  recodes = list(
+
+    # Agreement scale (5-point)
+    list(
+      prefixes = c(
+        "q7_to_what_extent_do_you_agree",
+        "q9_parenting_benefit",
+        "q28_event_endorsement",
+        "q29_event_safety",
+        "q31_talk_confidence",
+        "q35_israel_views"
+      ),
+      suffix = "top2",
+      one = c(4, 5),
+      zero = c(1, 2, 3),
+      one_label = "Somewhat agree or Strongly agree",
+      zero_label = "Neutral or disagree"
+    ),
+
+    list(
+      prefixes = c(
+        "q11_pjl_impact",
+        "q13_beyond_book_impact",
+        "q14_social_impact"
+      ),
+      suffix = "top2",
+      one = c(3, 4),
+      zero = c(1, 2),
+      one_label = "Moderately or A lot",
+      zero_label = "Slighlty or Not at all"
+    ),
+
+    list(
+      prefixes = c(
+        "q34_israel_attachment"
+      ),
+      suffix = "top2",
+      one = c(3, 4),
+      zero = c(1, 2),
+      one_label = "Somewhat or Very attatched",
+      zero_label = "Not too or Not at all attached"
+    ),
+
+    list(
+      prefixes = c(
+        "q50_connection"
+      ),
+      suffix = "top2",
+      one = c(3, 4),
+      zero = c(1, 2),
+      one_label = "Very or faily connected",
+      zero_label = "Fairly or very disconnected"
+    ),
+
+    list(
+      prefixes = c(
+        "q51_want_connection"
+      ),
+      suffix = "top2",
+      one = c(3, 4),
+      zero = c(1, 2),
+      one_label = "Very or faily interested",
+      zero_label = "Not too or Not at all interested"
+    ),
+
+    list(
+      prefixes = c(
+        "q52_welcoming"
+      ),
+      suffix = "top2",
+      one = c(3, 4),
+      zero = c(1, 2),
+      one_label = "Very or somewhat welcoming",
+      zero_label = "A little or Not at all welcoming"
+    )
+  )
+)
+
+```
+
+
+#create new variables
+
+##oldest child
+```{r}
+survey_data <- survey_data |>
+  mutate(
+    q4_comb_oldest_child = case_when(
+      q4_how_many_children_in_your_ho_4 > 0 ~ 4,
+      q4_how_many_children_in_your_ho_3 > 0 ~ 3,
+      q4_how_many_children_in_your_ho_2 > 0 ~ 2,
+      q4_how_many_children_in_your_ho_1 > 0 ~ 1,
+      TRUE ~ NA_real_
+    ),
+    q4_comb_oldest_child = haven::labelled(
+      q4_comb_oldest_child,
+      labels = c(
+        "0–2 years old" = 1,
+        "3–5 years old" = 2,
+        "6–8 years old" = 3,
+        "9–12 years old" = 4
+      ),
+      label = "Age group of oldest child"
+    )
+  )
+
+survey_data |>
+  mutate(
+    q4_comb_oldest_child = haven::as_factor(q4_comb_oldest_child)
+  ) |>
+  tabyl(q4_comb_oldest_child)
+```
+
+
+
+#clean open ended variables
+```{r}
+get_options(survey_data, "q45_jewish_holidays") |>
   print(n = Inf)
 ```
 
+##PJ sign up reason
 ```{r}
 survey_data <- recode_other(
   data = survey_data,
@@ -165,6 +285,7 @@ survey_data <- recode_other(
 )
 ```
 
+##type of characters in books
 ```{r}
 #recode type of characters in books
 survey_data <- recode_other(
@@ -314,15 +435,7 @@ survey_data <- recode_other(
 
 ```
 
-
-```{r}
-#recode why not attend local sponsored events
-
-survey_data |> 
-  tabyl(q26_no_local_event_8_text)
-
-```
-
+##why not attend local sponsored events
 
 ```{r}
 #recode why not attend local sponsored events
@@ -576,7 +689,7 @@ survey_data <- recode_other(
 )
 ```
 
-
+##why not hosted get together
 
 ```{r}
 #recode why not hosted get together
@@ -706,6 +819,8 @@ survey_data |>
 
 ```
 
+##religious/cultural identity
+
 ```{r}
 #recode religious/cultural identity
 
@@ -765,6 +880,8 @@ survey_data <- recode_other(
 
 ```
 
+##family identity
+
 ```{r}
 #recode family identity
 
@@ -780,6 +897,8 @@ survey_data <- recode_other(
   new = list()
 )
 ```
+
+##family terms
 
 ```{r}
 #recode family terms
@@ -835,14 +954,91 @@ survey_data <- recode_other(
 
 ```
 
+##Jewish holiday
 
 ```{r}
 #recode Jewish holidays
 
 survey_data |> 
-  tabyl(q45_jewish_holidays_7_text)
+  tabyl(q45_jewish_holidays_6)
 
+
+survey_data <- recode_other(
+  data = survey_data,
+  text_var = "q45_jewish_holidays_7_text",
+  rec_suffix = "rec",
+  new = list(
+    "Other Jewish religious holidays" = list(
+      pattern = c(
+        # General references to Jewish holidays
+        "all.*holidays",
+        "all of them",
+        "most Jewish holidays",
+        "every.*holiday",
+        "fast days",
+
+        # Lag BaOmer
+        "lag\\s+b['’]?a?om[ea]r",
+
+        # Israeli holidays
+        "israeli? independence day",
+        "israeli chagim",
+        "israeli holidays",
+
+        # Rosh Chodesh
+        "rosh c?h?[oi]desh",
+
+        # Tu Bishvat
+        "tu?\\s*b['’]?\\s*[ie]?\\s*sh?\\s*[ae]?\\s*vat",
+        "Ru b'shvat",
+
+        # Shavuot
+        "shav(uot|out|ous|uos|uous)",
+        "shabuot",
+        "shuvious",
+
+        # Simchat Torah
+        "sim(ch|h)a[st]?\\s+torah",
+
+        # Sukkot
+        "sukkot",
+        "sukkos",
+
+        # Tisha B'Av and Tu B'Av
+        "tisha?\\s*b['’]?av",
+        "tu\\s*b['’]?av",
+
+        # Other variations
+        "Tu b’ shevuot",
+        "Tu b’shavot",
+
+        # Yom Haatzmaut
+        "yom ha['’]?atzmaut",
+        "yom hazmoat",
+
+        # Yom Hashoah
+        "yom hashoah"
+      ),
+      exact = c(
+        "All",
+        "All yom tovim",
+        "All the orthodox holidays",
+        "Pretty much all of them except the really niche fasts",
+        "Israel independent day",
+        "Tubishvot",
+        "simchas toarh",
+        "Ty B’shvat",
+        "Ty beshevat",
+        "Tu'Bishvat Seder",
+        "Pretty much everything",
+        "Lag Ba'omer"
+      )
+    )
+  )
+)
 ```
+
+##other holidays
 
 ```{r}
 #recode other holidays
@@ -950,6 +1146,8 @@ survey_data <- recode_other(
 
 ```
 
+##denominations
+
 ```{r}
 #recode denominations
 
@@ -992,7 +1190,7 @@ survey_data <- recode_other(
 
 ```
 
-
+##gender - self
 ```{r}
 #recode gender - self
 
@@ -1000,6 +1198,8 @@ survey_data |>
   tabyl(q57_self_gender_4_text)
 
 ```
+
+##gender - partner
 
 ```{r}
 #recode gender - partner
@@ -1009,6 +1209,7 @@ survey_data |>
 
 ```
 
+##jewish ethnicity
 ```{r}
 #recode jewish ethnicity
 
@@ -1031,7 +1232,7 @@ survey_data <- recode_other(
 
 ```
 
-
+##race - US
 ```{r}
 #recode race - US
 
@@ -1070,6 +1271,8 @@ survey_data <- recode_other(
 
 ```
 
+##race - CA
+
 ```{r}
 #recode race - CA
 
@@ -1099,6 +1302,8 @@ survey_data <- recode_other(
 
 ```
 
+##race - UK
+
 ```{r}
 #recode race - UK
 
@@ -1107,7 +1312,7 @@ survey_data |>
 
 ```
 
-
+##race - AU/NZ
 ```{r}
 #recode race - AU/NZ
 
@@ -1116,7 +1321,7 @@ survey_data |>
 
 ```
 
-
+##language
 
 ```{r}
 #recode language
