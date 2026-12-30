@@ -220,6 +220,220 @@ survey_data |>
   tabyl(q4_comb_oldest_child)
 ```
 
+##parent age
+```{r}
+survey_data |> 
+  tabyl(q1_in_what_year_were_you_born,q1_in_what_year_were_you_born_bin)
+
+survey_data <- survey_data |>
+  mutate(
+    q1_in_what_year_were_you_born_bin = case_when(
+      q1_in_what_year_were_you_born == 1900 ~ NA_real_,
+      2026 - q1_in_what_year_were_you_born <= 38 ~ 1,
+      2026 - q1_in_what_year_were_you_born <= 44 ~ 2,
+      2026 - q1_in_what_year_were_you_born <= 54 ~ 3,
+      2026 - q1_in_what_year_were_you_born >= 55 ~ 4,
+      TRUE ~ NA_real_
+    ),
+    q1_in_what_year_were_you_born_bin = haven::labelled(
+      q1_in_what_year_were_you_born_bin,
+      labels = c(
+        "38 or younger" = 1,
+        "39–44" = 2,
+        "45–54" = 3,
+        "55+" = 4
+      ),
+      label = "Parent Age"
+    )
+  )
+
+
+
+```
+
+##NPS
+```{r}
+
+survey_data <- survey_data |> 
+  mutate(q8_nps_8plus = case_when(
+    is.na(q8_how_likely_are_you_to_recomm) ~ NA_real_,
+    q8_how_likely_are_you_to_recomm >= 8 ~1,
+    TRUE ~ 0
+  ))
+
+survey_data <- survey_data |> 
+  mutate(q8_nps_7plus = case_when(
+    is.na(q8_how_likely_are_you_to_recomm) ~ NA_real_,
+    q8_how_likely_are_you_to_recomm >= 7 ~1,
+    TRUE ~ 0
+  ))
+
+survey_data <- survey_data |> 
+  mutate(q8_nps_promoter = case_when(
+    is.na(q8_how_likely_are_you_to_recomm) ~ NA_real_,
+    q8_how_likely_are_you_to_recomm >= 9 ~1,
+    TRUE ~ 0
+  ))
+
+survey_data <- survey_data |> 
+  mutate(q8_nps_passive = case_when(
+    is.na(q8_how_likely_are_you_to_recomm) ~ NA_real_,
+    q8_how_likely_are_you_to_recomm == 7 | q8_how_likely_are_you_to_recomm == 8 ~1,
+    TRUE ~ 0
+  ))
+
+survey_data <- survey_data |> 
+  mutate(q8_nps_detractor = case_when(
+    is.na(q8_how_likely_are_you_to_recomm) ~ NA_real_,
+    q8_how_likely_are_you_to_recomm <=6 ~1,
+    TRUE ~ 0
+  ))
+  
+survey_data |> 
+  tabyl(q8_nps_detractor)
+```
+
+
+##language spoken at home
+```{r}
+survey_data <- survey_data |>
+  mutate(
+    q69_home_languages_morethan1 = case_when(
+      rowSums(is.na(pick(matches("^q69_home_languages_([1-9]|1[0-2])$")))) == 12 ~ NA_real_,
+      rowSums(pick(matches("^q69_home_languages_([1-9]|1[0-2])$")) == 1,
+              na.rm = TRUE) >= 2 ~ 1,
+      TRUE ~ 0
+    ),
+    q69_home_languages_morethan1 = haven::labelled(
+      q69_home_languages_morethan1,
+      labels = c(
+        "One language" = 0,
+        "Two or more languages" = 1
+      ),
+      label = "Speaks more than one language at home"
+    )
+  )
+
+
+survey_data <- survey_data |>
+  mutate(
+    q69_home_languages_English = case_when(
+      rowSums(
+        pick(all_of(paste0("q69_home_languages_", 2:12))) == 1,
+        na.rm = TRUE
+      ) > 0 ~ 2,
+      q69_home_languages_1 == 1 ~ 1,
+      TRUE ~ NA_real_
+    ),
+    q69_home_languages_English = haven::labelled(
+      q69_home_languages_English,
+      labels = c(
+        "Only English" = 1,
+        "Language other than English" = 2
+      ),
+      label = "Languages spoken at home"
+    )
+  )
+
+```
+
+##child being raised
+```{r}
+#child being raised
+survey_data <- survey_data |>
+  mutate(
+    q37_raising_child_religion = case_when(
+      is.na(q37_raising_jewish) |
+        is.na(q40_other_identity) ~ NA_real_,
+      haven::as_factor(q37_raising_jewish) == "Yes" &
+        haven::as_factor(q40_other_identity) == "No" ~ 1,
+      haven::as_factor(q37_raising_jewish) == "Yes" &
+        haven::as_factor(q40_other_identity) == "Not yet decided" ~ 2,
+      haven::as_factor(q37_raising_jewish) == "Yes" &
+        haven::as_factor(q40_other_identity) == "Yes" ~ 3,
+      haven::as_factor(q37_raising_jewish) == "Not yet decided" |
+        haven::as_factor(q37_raising_jewish) == "No" ~ 4,
+      TRUE ~ 0
+    ),
+    q37_raising_child_religion = haven::labelled(
+      q37_raising_child_religion,
+      labels = c(
+        "Prefer not to answer" = 0,
+        "Only Jewish" = 1,
+        "Raising Jewish, not yet decided about another religion" = 2,
+        "Jewish and another religion" = 3,
+        "Not Jewish or not yet decided if raising Jewish" = 4
+      ),
+      label = "Religion Child is being raised"
+    )
+  )
+```
+
+##flags
+
+```{r}
+#married flag
+survey_data <- survey_data |>
+  mutate(
+    q6_married_flag = case_when(
+      is.na(q6_which_of_the_following_best) ~ NA_real_,
+      haven::as_factor(q6_which_of_the_following_best) ==
+        "Married or living with partner" ~ 1,
+      TRUE ~ 0
+    ),
+    q6_married_flag = haven::labelled(
+      q6_married_flag,
+      labels = c(
+        "Married or living with partner" = 1,
+        "Not married or living with partner" = 0
+      ),
+      label = "Married/partnered flag"
+    )
+  )
+
+#both raised Jewish flag
+survey_data <- survey_data |>
+  mutate(
+    q36_raised_jewish_flag = case_when(
+      is.na(q36b_raised_jewish) |
+        is.na(q36d_partner_raised) ~ NA_real_,
+      haven::as_factor(q36b_raised_jewish) == "Yes" &
+        haven::as_factor(q36d_partner_raised) == "Yes" ~ 1,
+      TRUE ~ 0
+    ),
+    q36_raised_jewish_flag = haven::labelled(
+      q36_raised_jewish_flag,
+      labels = c(
+        "Both raised Jewish" = 1,
+        "Not both raised Jewish" = 0
+      ),
+      label = "Respondent and partner both raised Jewish"
+    )
+  )
+
+survey_data |> 
+  tabyl(q37_raising_jewish,q40_other_identity)
+
+survey_data |>
+  mutate(
+    across(
+      c(q36a_self_jewish, 
+        q36b_raised_jewish, 
+        q6_which_of_the_following_best,
+        q6_married_flag,
+        q36c_partner_jewish,
+        q36d_partner_raised,
+        q36_raised_jewish_flag,
+        q37_raising_jewish,
+        q40_other_identity,
+        q37_raising_child_religion),
+      haven::as_factor
+    )
+  ) |>
+  tabyl(q37_raising_child_religion)
+```
+
+
 
 
 #clean open ended variables
@@ -230,6 +444,10 @@ get_options(survey_data, "q45_jewish_holidays") |>
 
 ##PJ sign up reason
 ```{r}
+survey_data |> 
+  tabyl(q15_signup_reasons_11_text)
+
+
 survey_data <- recode_other(
   data = survey_data,
   text_var = "q15_signup_reasons_11_text",
@@ -245,43 +463,72 @@ survey_data <- recode_other(
   ),
 
   new = list(
-    "Exposure and connection to Jewish traditions and customs" = c(
-      "I wanted to connect my daughter to our Jewish heritage",
-      "Reinforce Jewish traditions and customs",
-      "Wanted Jewish (& Hebrew) content for my son",
-      "Teaching about holidays and values",
-      "I wanted more connection to Judaism",
-      "Nice to have exposure to Jewish culture and traditions in this way",
-      "We are decedent of Hebrew Israelite, so I needed to continue teaching & guiding my children as such.",
-      "We love our spiritual connection with Hashem and enjoy living with and within that",
-      "Ensuring books being read included Jewish characters amongst all other books on the shelf",
-      "I want to provide as much immersive Jewish content to my child as possible",
-      "Raising my child with Jewish education is important to me and I wanted the books to help with education and exposure.",
-      "I want to reinforce Judaism in as many ways as possible in our home. I don’t always have the time to go to the library before each Jewish holiday to find applicable books. PJ library is an easy way to incorporate Jewish learning into our daily/nightly book reading which helps reinforce our family’s Jewish identity."
+    "Exposure and connection to Jewish traditions and customs" = list(
+      pattern = c(
+        "expose",
+        "additional source",
+        "Jewish education"
+      ),
+      exact = c(
+          "I wanted to connect my daughter to our Jewish heritage",
+          "About two and a half years ago we moved from Israel and wanted to keep the Jewish tradition.",
+          "Reinforce Jewish traditions and customs",
+          "Wanted Jewish (& Hebrew) content for my son",
+          "Teaching about holidays and values",
+          "I wanted more connection to Judaism",
+          "Nice to have exposure to Jewish culture and traditions in this way",
+          "We are decedent of Hebrew Israelite, so I needed to continue teaching & guiding my children as such.",
+          "We love our spiritual connection with Hashem and enjoy living with and within that",
+          "Ensuring books being read included Jewish characters amongst all other books on the shelf",
+          "I want to provide as much immersive Jewish content to my child as possible",
+          "Raising my child with Jewish education is important to me and I wanted the books to help with education and exposure.",
+          "I want to reinforce Judaism in as many ways as possible in our home. I don’t always have the time to go to the library before each Jewish holiday to find applicable books. PJ library is an easy way to incorporate Jewish learning into our daily/nightly book reading which helps reinforce our family’s Jewish identity.",
+          "Connectingny kid with jewish culture (especially as my partner is not jewish).",
+          "Help in explaining Jewish traditions in a fun, engaging, age-appropriate way",
+          "I want to provide as much immersive Jewish content to my child as possible",
+          "I wanted more connection to Judaism"
+    )
     ),
     
-    "Resource for my non-Jewish partner" = c(
-      "Non Jewish partner so easy way to introduce ideas",
-      "I wanted something that my husband could also use as a resource to teach our kids (he is not Jewish, but we are both raising them Jewish so this helps us BOTH be able to teach them)",
-      "My husband is Jewish and I am not.",
-      "Non Jewish partner so easy way to introduce ideas",
-      "To help teach my wife about Judaism"
+    "Resource for my non-Jewish partner" = list(
+      pattern = c(
+        "Non Jewish",
+        "not Jewish"
+      ),
+      exact = c(
+          "My husband is Jewish and I am not.",
+          "To help teach my wife about Judaism",
+          "As a blended religion household I wanted to ensure myself and my children upheld my husbands values whilst learning along side my child",
+          "I have a spouse who isn’t Jewish so I wanted us to learn together"
+    )
     ),
 
-    "To have Jewish books in our home" = c(
-      "I appreciate having books with Jewish content even though we already have a rich, religious life",
-      "We wanted stories that highlight Jewish culture and authors and don't know where else to access these",
-      "I appreciate having books with Jewish content even though we already have a rich, religious life",
-      "I want her bookshelf to reflect her traditions",
-      "It ensures Jewish books are in our home, and I love that our kids already have a whole library of Jewish books",
-      "Jewish books are hard to find.",
-      "There were very few Jewish pictures books when I was a kid. I resented not having my culture represented in any of the books, especially when I was given a book in December by teachers. I wanted my children to be surrounded by Jewish books.",
-      "Typically, I wanted a variety of Jewish books. Our local library doesn’t carry very much and it tends to be a little cliché. The books from PJ library have been much more diverse and authentic.",
-      "We felt that having a decent percent of our children's books be Jewish is important for making Judaism normal and assumed and we couldn't afford to buy so many books or even know what books to buy",
-      "We wanted a large library of Jewish books for our children to have and share",
-      "We wanted stories that highlight Jewish culture and authors and don't know where else to access these"
+    "To have Jewish books in our home" = list(
+      pattern =c(
+        "Jewish children’s books",
+        "books with Jewish content",
+        "Jewish books",
+        "Jewish characters",
+        "Jewish themed books"
+      ),
+      exact=c(
+          "We wanted stories that highlight Jewish culture and authors and don't know where else to access these",
+          "I want her bookshelf to reflect her traditions",
+          "We felt that having a decent percent of our children's books be Jewish is important for making Judaism normal and assumed and we couldn't afford to buy so many books or even know what books to buy",
+          "We wanted stories that highlight Jewish culture and authors and don't know where else to access these",
+          "Books that featured Jewish characters and narratives.",
+          "I knew PJ Library would provide books I could not easily find on my own",
+          "",
+          "",
+          "",
+          ""
     )
+  ),
+
+    "To encourage reading" = c(
+          "Encourage reading and storytelling"
   )
+)
 )
 ```
 
@@ -293,96 +540,66 @@ survey_data <- recode_other(
   text_var = "q19_characters_8_text",
   rec_suffix = "rec",
   existing = list(
-    "Jewish people living in families and households with people who are not Jewish" = c(
+    "Jewish people living in families and households with people who are not Jewish" = list(
       pattern = c(
-        "Interfaith"
+        "Interfaith",
+        "mixed religio"
       ),
       exact = c(
       "Characters of multi religion based households",
       "Christian and jews together..",
-      "Interfaith",
-      "Interfaith families",
-      "Interfaith families raising a Jewish child",
-      "More interfaith families especially around Chanukah.",
       "People with a jewish mother and a non Jewish father",
-      "Someone who is half Jewish and half something else",
-      "Main character growing up in multi-ethnic interfaith household- my parents are Jewish and Christian and my husbands parents are Hindu- would like my child to be able to identify with characters despite not being 100% Azkhenazi and despite not having formal religious education as we my husband and I are both atheist and will not be giving formal education to our child"
+      "Someone who is half Jewish and half something else"
     )
     ),
-    "People with more traditional Jewish practices" = c (
+    "People with more traditional Jewish practices" = list(
       pattern =c(
-      "orthodox"
+      "orthodox",
+      "more religious",
+      "traditional egalitarian",
+      "observant",
+      "traditionally observant"
       ),
       exact =c(
       "I do not like seeing characters who are not living a traditional jewish life",
       "Books where More *traditional* Jewish values are embraced without having to also “accommodate”",
       "Characters that would fall under the conservative/masworthy traditions.",
-      "I've seen little to no orthodox representation.",
-      "Israeli characters, Orthodox Jews living in contemporary times",
-      "Modern orthodox",
-      "More orthodox jews",
-      "Modern orthodox culture",
-      "Modern orthodox Jewish books",
-      "More religious Jews",
-      "More religious and not as confusing for children",
-      "Not just traditional but the richness of the Orthodox world. There are many specialized authors who do this and a lot of the people I have met who access PJ Library seem to be lacking in this area of experience and knowledge such that it makes for a space that would complement knowledge that they don't know they are missing and help with understanding others who are not necessarily understood in the base of most PJ library readers",
-      "Orthodox",
-      "People with more orthodox traditions and that dress more orthodox",
-      "Orthodox Jewish characters",
-      "Orthodox Jews, yeshivish and heimishe characters",
-      "Orthodox jews",
-      "Showing orthodox families",
-      "Sephardic characters , Hasidic or orthodox characters",
-      "Ultra orthodox, religious Zionists, use the platform to expose our children to all types of Jews",
       "Would love to see a religious single mom by choice family, since that's what we are! Would also love to continue seeing more families of mixed levels of observance all celebrating holidays/shabbat together!",
-      "Would LOVE a book about a fairly observant Jewish family that creates a blended family with children/stepparents who are not Jewish",
       "moms with headcoverings. Kippah you see a lot, but my daughter rarely sees a family that looks hers with the mom wearing a tichel.",
-      "more orthodox jewish representation",
-      "orthodox jewish books",
-      "religious jews",
-      "ultra orthodox"
+      "religious jews"
     )
     ),
-    "Jewish people living in different family structures (e.g., single parent, foster, adoptive, stepfamilies)" = c(
+    "Jewish people living in different family structures (e.g., single parent, foster, adoptive, stepfamilies)" = list(
       pattern =c(
         "Single mom"
       ),
       exact = c(
-      "Solo parents by choice",
-      "Single moms",
-      "Single mom"
-    )
+      "Solo parents by choice"
   )
+    )
   ),
 
   new = list(
-    "Jewish characters with differing abilities (e.g., neurodiversity, deaf, disabled)" = c(
+    "Jewish characters with differing abilities (e.g., neurodiversity, deaf, disabled)" = list(
       pattern =c(
         "Disable",
         "disabilit",
-        "Neurodiverse"
+        "Neurodiverse",
+        "deaf",
+        "Autis",
+        "Neurodivergent",
+        "special needs"
       ),
       exact =c(
-      "Neurodiverse jews",
-      "Autism character",
-      "Character with disability",
-      "Children with disabilities being included in the Jewish community",
-      "Children with disabilities like deaf",
-      "Disabled",
-      "Disabled characters",
-      "Disabled family members. We have a deaf child",
-      "Jewish people with disabilities",
-      "Neurodivergent",
-      "Neurodiverse",
-      "Neurodiverse characters",
-      "more kids with disabilities, medical conditions, syndromes, etc",
       "Jewish teenager/tween with ADHD",
-      "Jews living with disabilities"
+      "Hearing impaired character",
+      "A kid with clubfeet or other difference",
+      "children w speical needs"
     )
     ),
-    "Israel and Israeli Families" = c(
+    "Israel and Israeli Families" = list(
       pattern = c(
-        "Israel"
+        "israel"
       ),
       exact = c(
       "Books about Israel",
@@ -398,15 +615,18 @@ survey_data <- recode_other(
       "More history and focus on ancestorial land especially how it roots Jews to Israel"
     )
     ),
-    "Animals" = c(
-      "Animals. Lots of animals. Anthropomorphic animals!",
-      "Cats!",
-      "Include pets",
-      "Pets! and/or Animals",
-      "When there are books using animals to tell the story like Lenny and Benny which was about rabbits we also liked the latka family and horse for Chanukah",
-      "more cats!"
+    "Animals" = list(
+      pattern = c(
+      "Animal",
+      "cat",
+      "pet",
+      "dog"
+      ),
+      exact = c(
+      ""
+    )
     ),
-    "Books in Hebrew" = c(
+    "Books in Hebrew" = list(
       pattern = c(
       "Hebrew"
       ),
@@ -418,9 +638,17 @@ survey_data <- recode_other(
       "More Israeli books with some or even ones un Hebrew"
     )
     ),
-    "Jewish people living in areas as the minority culture" = c(
-      "Jewish families who are struggling financially. Also Jewish families who live among non-Jews.",
+    "Jewish people living in areas as the minority culture" = list(
+      pattern = c(
+      "live among non-Jews",
+      "small Jewish communities",
+      "the only Jews",
+      "secular school",
+      "predominately not jewish"
+      ),
+      exact = c(
       "Jewish families who live in small Jewish communities with non Jewish neighbors and teachers",
+      "Jewish people living in a predominantly non-jewish community",
       "Jewish children living in rural areas or in areas where they don't know many Jews - only Jewish kid in class, only kid that doesn't believe in Santa, etc.",
       "Jewish Children who live amongst friends who aren't Jewish. feeling left out etc.",
       "Jewish kids raised in diverse communities and maintaining Jewish identity",
@@ -428,10 +656,20 @@ survey_data <- recode_other(
       "Kids who are the only Jews at their school",
       "Reformed Jews who don’t live around many non Orthodox Jews and mostly Christian’s",
       "jewish people in a secular world as my kids enter public school and have these experiences",
-      "jewish people living in societies that are not jewish"
+      "jewish people living in societies that are not jewish",
+      "Stories of Jewish kids in predominantly Christian rural areas",
+      "Jewish people living in communities with few other Jews"
     )
-  )
-)
+  ),
+    "People who have converted" = list(
+      pattern = c(
+      "convert",
+      "Jew by choice",
+        "conversion"
+      )
+    )
+  ) 
+) 
 
 ```
 
@@ -531,7 +769,7 @@ survey_data <- recode_other(
       "Didn’t know about them."
   )
   ),
-  "No events happened" = c(
+  "No events happened" = list(
     pattern = c(
       "hav['’]?t seen",
       "none in our area"
@@ -569,7 +807,7 @@ survey_data <- recode_other(
       "not any in our area"
   )
   ),
-  "Busy/Do not have time to attend" = c(
+  "Busy/Do not have time to attend" = list(
     pattern = c(
       "busy"
     ),
@@ -647,7 +885,7 @@ survey_data <- recode_other(
       "events too young for my child",
       "have there been any events approproate for 10-12 year olds?"
   ),
-  "Not Interested" = c(
+  "Not Interested" = list(
     pattern = c(
       "not interested"
     ),
@@ -832,7 +1070,7 @@ survey_data <- recode_other(
   text_var = "q15_signup_reasons_11_text",
   rec_suffix = "rec",
   existing = list(
-    "Christian/Christianity"= c(
+    "Christian/Christianity"= list(
       pattern=c(
         "Christian",
         "Christianity"
@@ -1169,12 +1407,12 @@ survey_data <- recode_other(
         "Chabad"
       )
     ),
-  "Humanist"=c(
+  "Humanist"=list(
       pattern = c(
         "Humanist"
       )
     ),
-  "Just Jewish/Secular"= c(
+  "Just Jewish/Secular"= list(
     pattern = c(
         "Just Jewish",
         "Humanistic",
